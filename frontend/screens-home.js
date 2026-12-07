@@ -7,15 +7,24 @@
     h('rect', { x: 9, y: 3, width: 6, height: 12, rx: 3 }), h('path', { d: 'M5 11a7 7 0 0 0 14 0M12 18v3' }));
   window.CIC_MicIcon = MicIcon;
 
-  function Nav({ tab, onTab, ping }) {
+  function Nav({ tab, onTab, ping, onPreview }) {
+    const [menu, setMenu] = React.useState(false), lp = React.useRef(null), fired = React.useRef(false);
+    const down = (k) => { if (k !== 'home' || !onPreview) return; fired.current = false; lp.current = setTimeout(() => { fired.current = true; setMenu(true); }, 520); };
+    const up = () => clearTimeout(lp.current);
+    const pick = (m) => { setMenu(false); onPreview(m); };
     const items = [
       ['home', 'Home', tab === 'home' ? 'nav-home.svg' : 'cn-home.svg'],
       ['discover', 'Discover', 'cn-discover.svg'],
       ['claims', 'Claims', tab === 'claims' ? 'nav-claims-active.svg' : 'nav-coverage.svg'],
       ['support', 'Support', 'cn-support.svg'],
     ];
-    return h('nav', { className: 'nav', 'aria-label': 'Main' },
-      items.map(([k, label, icon]) => h('button', { key: k, className: (tab === k ? 'on ' : '') + (k === 'claims' ? 'claims-tab ' : '') + (ping && k === 'claims' ? 'ping' : ''), onClick: () => onTab(k), 'aria-current': tab === k ? 'page' : undefined },
+    return h('nav', { className: 'nav' + (menu ? ' pv-open' : ''), 'aria-label': 'Main' },
+      menu && h('div', { className: 'pv-scrim', onClick: () => setMenu(false) }),
+      menu && h('div', { className: 'pv-menu', role: 'menu', 'aria-label': 'Preview a flow' },
+        h('small', null, 'Preview a flow'),
+        h('button', { role: 'menuitem', onClick: () => pick('fresh') }, h('i', { className: 'pv-i a' }, '+'), h('span', null, h('b', null, 'Fresh flow'), h('em', null, 'No claim raised yet'))),
+        h('button', { role: 'menuitem', onClick: () => pick('claimed') }, h('i', { className: 'pv-i b' }, '✓'), h('span', null, h('b', null, 'Claim raised flow'), h('em', null, 'A claim is already in progress')))),
+      items.map(([k, label, icon]) => h('button', { key: k, className: (tab === k ? 'on ' : '') + (k === 'claims' ? 'claims-tab ' : '') + (ping && k === 'claims' ? 'ping' : ''), onPointerDown: () => down(k), onPointerUp: up, onPointerLeave: up, onPointerCancel: up, onContextMenu: (e) => { if (k === 'home' && onPreview) e.preventDefault(); }, onClick: () => { if (fired.current) { fired.current = false; return; } onTab(k); }, 'aria-current': tab === k ? 'page' : undefined },
         ping && k === 'claims'
           ? h('span', { className: 'shield-slot', 'aria-hidden': true }, window.CIC_ShieldDraw(28))
           : h('img', { src: A(icon), alt: '' }), h('span', null, label))));
@@ -42,7 +51,7 @@
   function Coach({ onTry, onClose }) {
     return h('div', { className: 'coach', role: 'dialog', 'aria-label': 'Meet Asha, your claims assistant' },
       h('div', { className: 'coach-b' },
-        h('div', { className: 'coach-orb' }, h(window.CIC_BreathOrb, { size: 78 })),
+        h('div', { className: 'coach-orb orbc' }, h(window.CIC_Orb, { phase: 'speaking', getLevels: slow, size: 120 })),
         h('div', { className: 'coach-t' },
           h('b', null, 'Meet Asha'), h('span', null, 'Need to raise a claim? Just talk to her. No forms, no waiting.'),
           h('div', { className: 'coach-row' }, WAVE, h('button', { className: 'coach-go', onClick: onTry }, 'Try it'))),
@@ -50,7 +59,7 @@
         h('i', { className: 'coach-arrow' })));
   }
 
-  function Home({ onTab, name, onEditName }) {
+  function Home({ onTab, name, onEditName, onPreview }) {
     const [coach, setCoach] = React.useState(false);
     React.useEffect(() => {
       const a = setTimeout(() => setCoach(true), 900), b = setTimeout(() => setCoach(false), 15000);
@@ -108,7 +117,7 @@
         h('button', { className: 'btn-outline' }, 'View all services →')),
       coach && h(Spot),
       coach && h(Coach, { onTry: () => onTab('claims'), onClose: () => setCoach(false) }),
-      h(Nav, { tab: 'home', onTab: (k) => { setCoach(false); onTab(k); }, ping: coach }));
+      h(Nav, { tab: 'home', onPreview, onTab: (k) => { setCoach(false); onTab(k); }, ping: coach }));
   }
 
   const HOW = [
@@ -119,7 +128,7 @@
   const BUBBLES = ['Hi, I am Asha. Tell me what happened.', 'Accident? I will guide you on a quick video.', 'Stolen car? I will help you step by step.', 'Speak in your own language.'];
   const BackBtn = (onClick) => h('button', { className: 'back-btn dark', onClick, 'aria-label': 'Back' }, window.CIC_BackIcon || '‹');
 
-  function Claims({ onTab, onStartVoice, onHistory, onTrack, name }) {
+  function Claims({ onTab, onStartVoice, onHistory, onTrack, onPreview, name }) {
     const [bi, setBi] = React.useState(0);
     React.useEffect(() => { const id = setInterval(() => setBi(i => (i + 1) % BUBBLES.length), 3200); return () => clearInterval(id); }, []);
     // Decorative idle motion only: these levels are not microphone input.
@@ -136,7 +145,7 @@
       h('div', { className: 'cip-btns' }, h('button', { className: 'cip-p', onClick: onTrack }, 'Track my claim'), h('button', { className: 'cip-s', onClick: onHistory }, 'View conversation')));
     const Agent = open
       ? h('section', { className: 'agent-sm rise', style: { '--d': '120ms' }, 'aria-label': 'Talk to Asha' },
-          h('div', { className: 'as-orb' }, h(window.CIC_BreathOrb, { size: 64 })),
+          h('div', { className: 'as-orb orbc' }, h(window.CIC_Orb, { phase: 'speaking', getLevels: lv, size: 120 })),
           h('div', { className: 'as-t' }, h('b', null, 'Ask Asha about your claim'), h('span', null, 'Or report a new incident')),
           h('button', { className: 'as-go', onClick: onHistory, 'aria-label': 'Open conversation with Asha' }, MicIcon(18), 'Talk'))
       : null;
@@ -161,7 +170,7 @@
           h('h2', { className: 'h2', style: { padding: '0 16px', color: '#000' } }, 'How claims work at ACKO'),
           h('div', { className: 'how' }, HOW.map(([t, d, img]) => h('article', { key: t, className: 'card' },
             h('div', { className: 'img' }, h('img', { src: A(img), alt: '' })), h('h3', null, t), h('p', null, d), h('a', { href: '#', onClick: e => e.preventDefault() }, 'Learn more →')))))),
-      h(Nav, { tab: 'claims', onTab }));
+      h(Nav, { tab: 'claims', onTab, onPreview }));
   }
 
   // First screen: who is Asha talking to?

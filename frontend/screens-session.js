@@ -11,6 +11,8 @@
   const BACK = h('svg', { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d: 'M15 5l-7 7 7 7' }));
   window.CIC_BackIcon = BACK;
   const SHOTS = ['Number plate', 'Front of the car', 'Damage close-up', 'Whole car'];
+  const SHORT = ['Plate', 'Front', 'Damage', 'Whole'];
+  const SHOT_ICON = ['M3 8h18v8H3zM7 12h2M12 12h5', 'M4 16l1.5-5h13L20 16M4 16h16v3H4zM7 19v1.5M17 19v1.5', 'M12 3l1.8 5.2L19 9l-4 3.5 1 5.5-4-2.8L8 18l1-5.5L5 9l5.2-.8z', 'M3 13l2-5h14l2 5M3 13v4h18v-4M3 13h18M7 17v2M17 17v2'];
   const HINTS = ['Fit the number plate in the frame', 'Show the front of the car', 'Get close to the damage', 'Step back, walk slowly around'];
   const DOC_TITLE = { rc: 'Registration Certificate (RC)', dl_owner: 'Driving licence', fir: 'FIR copy' };
   const DOC_HELP = { rc: 'A clear photo of the RC of your car, front side.', dl_owner: 'A clear photo of the licence of the person who was driving.', fir: 'A clear photo or PDF of the FIR copy from the police.' };
@@ -98,7 +100,7 @@
       };
     }, []);
 
-    const boxTop = Math.round(hh * .2), boxH = Math.round(hh * .46), boxW = Math.round(w * .9);
+    const boxTop = Math.round(hh * .27), boxH = Math.round(hh * .4), boxW = Math.round(w * .9);
     return h('div', { ref: root, className: 'survey layer' },
       h('video', { ref: vid, playsInline: true, muted: true, 'aria-label': 'Live camera' }),
       h('div', { className: 'vignette' }),
@@ -107,20 +109,22 @@
           ['tl', 'tr', 'bl', 'br'].map(c => h('i', { key: c, className: 'corner ' + c, style: { [c[0] === 't' ? 'top' : 'bottom']: 0, [c[1] === 'l' ? 'left' : 'right']: 0 } })),
           h('div', { className: 'scan' }),
           h(Track, { video: vid, shot: allDone ? 3 : shot, ok: flash, width: boxW, height: boxH })),
-        h('span', { className: 'guide-lbl', style: { top: boxTop - 38 } }, allDone ? 'All shots captured' : HINTS[shot])),
+        h('div', { className: 'guide-lbl', style: { top: boxTop - 50 } }, h('em', null, allDone ? '✓' : shot + 1), h('span', { key: shot }, allDone ? 'All shots captured' : HINTS[shot]))),
       h('div', { className: 'hud-top' },
         h('button', { className: 'back-btn', onClick: onBack, 'aria-label': 'Back' }, BACK),
         h('span', { className: 'rec' }, h('i'), 'REC ' + fmt(secs)),
-        h('div', { className: 'steps', role: 'img', 'aria-label': `${done} of 4 shots captured` }, SHOTS.map((s, i) => h('b', { key: s, className: i < done ? 'done' : i === shot ? 'on' : '' })))),
+        h('span', { className: 'svy-count', 'aria-label': `${done} of 4 shots captured` }, h('b', null, allDone ? 4 : shot + 1), ' / 4')),
+      h('ol', { className: 'svy-rail', 'aria-label': 'Shots' }, SHOTS.map((sn, i) => h('li', { key: sn, className: i < done ? 'done' : i === shot && !allDone ? 'on' : '' },
+        h('i', null, i < done ? Svg('M5 12.5l4.5 4.5L19 7.5', 16) : Svg(SHOT_ICON[i], 16)), h('span', null, SHORT[i])))),
       toast && h('div', { className: 'toast', role: 'status' }, '✓ ' + toast),
       err && h('div', { className: 'cam-soft', role: 'status' }, h('i', null, Svg('M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 26)), h('b', null, 'No problem, we will carry on'), h('span', null, err + ' A surveyor will check the car in person.'), h('button', { className: 'solid', onClick: onStopSurvey }, 'Continue')),
       h('div', { className: 'dock' },
         h('div', { className: 'bubble' },
           h('div', { className: 'orbwrap' }, h(Orb, { phase, getLevels: () => (voice.current ? voice.current.levels() : { mic: 0, ai: 0 }), size: 120 })),
-          h('p', { 'aria-live': 'polite' }, caption || 'Shot ' + (shot + 1) + ' of 4: ' + SHOTS[shot])),
+          h('div', { className: 'bub-t' }, h('small', null, phase === 'user' ? 'Listening to you' : phase === 'speaking' ? 'Asha is guiding you' : 'Asha'), h('p', { 'aria-live': 'polite' }, caption || 'Shot ' + (shot + 1) + ' of 4: ' + SHOTS[shot]))),
         h('div', { className: 'dock-btns' },
-          h('button', { onClick: onSkip, disabled: allDone }, 'Skip this shot'),
-          h('button', { onClick: onStopSurvey }, allDone ? 'Continue' : 'Finish video'))));
+          h('button', { className: 'ghost', onClick: onSkip, disabled: allDone }, 'Skip this shot'),
+          h('button', { className: 'prim', onClick: onStopSurvey }, h('i', null), allDone ? 'Continue' : 'Finish video'))));
   }
 
   /* ---------- upload sheet ---------- */

@@ -66,5 +66,14 @@
           h('span', { className: 'ct-wave', 'aria-hidden': true }, [0, 1, 2, 3, 4].map(i => h('i', { key: i, style: { animationDelay: i * 0.25 + 's' } })))),
         h('small', null, 'Saved on this device only')));
   }
-  window.CIC_Hist = { load, add, setClaim, setDoc, claim, docs, History, fmtDT, hm, Svg };
+  // Preview helper: 'fresh' clears this device's claim; 'claimed' loads a sample claim so the claim-raised screens can be reviewed. Sample data only.
+  const preview = (mode) => {
+    if (mode === 'fresh') { try { localStorage.removeItem(KEY); } catch (e) {} return; }
+    const ts = Date.now() - 36e5, m = (k, text, dt, x) => ({ k, text, ts: ts + dt * 6e4, ...(x || {}) });
+    const d = { what: 'A coconut fell on my parked car', damage: 'Bonnet dented', when: 'Yesterday, 9:30 AM', driver: 'Nobody (car was parked)', injuries: 'No', car_where: 'With me, drivable', survey: true, vehicle: { model: 'Maruti Swift Dzire', variant: 'LXI', reg: 'MH02 DO 1017', ncb: '20%' } };
+    const claim = { claim_id: 'ACKO-DEMO-482913', incident: 'A coconut fell on my parked car', vehicle: 'Maruti Swift Dzire LXI · MH02 DO 1017', settlement: 'quick', ts: ts + 20 * 6e4, d };
+    const msgs = [m('ai', 'Hi, I am Asha from Acko, here to help you with your claim. So, what happened?', 0), m('me', 'A coconut fell on my parked car and the bonnet is dented.', 1), m('ai', 'Sorry to hear that. Is this your Maruti Swift Dzire?', 2), m('me', 'Yes, that is my car.', 3), m('card', '', 8, { kind: 'survey', eyebrow: 'Video survey', title: 'Self-survey video submitted', sub: 'Plate, front, damage and the whole car were captured with Asha.', cta: [{ label: 'View survey', action: 'survey' }] }), m('card', '', 14, { kind: 'settle', eyebrow: 'Claim type', title: 'Quick settlement chosen', sub: 'Repair whenever you like. The approved amount goes to your account.' }), m('claim', '', 20, { claim_id: claim.claim_id, vehicle: claim.vehicle, title: claim.claim_id, sub: claim.vehicle })];
+    const docs = {}; try { localStorage.setItem(KEY, JSON.stringify({ msgs, claim, docs })); } catch (e) {}
+  };
+  window.CIC_Hist = { preview, load, add, setClaim, setDoc, claim, docs, History, fmtDT, hm, Svg };
 })();

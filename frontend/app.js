@@ -19,6 +19,7 @@
       setView({ ...v, from, k: Date.now() }); setScreen('track');
     };
     const tab = (k) => { if (k === 'home' || k === 'claims') setScreen(k); };
+    const preview = (m) => { window.CIC_Hist.preview(m); setScreen('claims'); setView(v => ({ ...v, k: Date.now() })); };
     const startVoice = (again) => {
       const c = again === true ? window.CIC_Hist.claim() : null;
       setReturning(c ? { claim_id: c.claim_id, incident: c.incident, vehicle: c.vehicle, settlement: c.settlement } : null);
@@ -26,8 +27,8 @@
     };
     return h('div', { style: { width: '100%', height: '100%', overflow: 'hidden', position: 'relative', fontFamily: 'var(--font-sans)', color: 'var(--textPrimary)', background: 'var(--surfacePagePrimary)' } },
       screen === 'name' && h(NameScreen, { key: 'name', initial: name, onSave: saveName, onBack: name ? () => setScreen('home') : null }),
-      screen === 'home' && h(Home, { key: 'home', onTab: tab, name, onEditName: () => setScreen('name') }),
-      screen === 'claims' && h(Claims, { key: 'claims', onTab: tab, onStartVoice: () => startVoice(false), onHistory: () => setScreen('history'), onTrack: () => act('track', 'claims'), name }),
+      screen === 'home' && h(Home, { key: 'home', onPreview: preview, onTab: tab, name, onEditName: () => setScreen('name') }),
+      screen === 'claims' && h(Claims, { key: 'claims', onPreview: preview, onTab: tab, onStartVoice: () => startVoice(false), onHistory: () => setScreen('history'), onTrack: () => act('track', 'claims'), name }),
       screen === 'history' && h(History, { key: 'hist', onBack: () => setScreen('claims'), onTalk: () => startVoice(true), onAction: (a) => act(a, 'history') }),
       screen === 'track' && h(Track, { key: 'track' + view.k, section: view.section, doc: view.doc, onBack: () => setScreen(view.from), onTalk: () => startVoice(true) }),
       screen === 'session' && h(Session, { key: run, language: 'auto', name, returning, onExit: (why) => { if (why === 'retry') startVoice(false); else if (why === 'again') startVoice(true); else if (why === 'track') act('track', 'claims'); else setScreen(why === 'home' ? 'home' : why === 'history' ? 'history' : 'claims'); } }));
