@@ -119,7 +119,7 @@
   const BUBBLES = ['Hi, I am Asha. Tell me what happened.', 'Accident? I will guide you on a quick video.', 'Stolen car? I will help you step by step.', 'Speak in your own language.'];
   const BackBtn = (onClick) => h('button', { className: 'back-btn dark', onClick, 'aria-label': 'Back' }, window.CIC_BackIcon || '‹');
 
-  function Claims({ onTab, onStartVoice, onHistory, name }) {
+  function Claims({ onTab, onStartVoice, onHistory, onTrack, name }) {
     const [bi, setBi] = React.useState(0);
     React.useEffect(() => { const id = setInterval(() => setBi(i => (i + 1) % BUBBLES.length), 3200); return () => clearInterval(id); }, []);
     // Decorative idle motion only: these levels are not microphone input.
@@ -133,7 +133,7 @@
       h('div', { className: 'cip-car' }, h('img', { src: 'assets/img-car.png', alt: '' }), h('div', null, h('b', null, open.vehicle.split(' · ')[0]), h('span', null, open.vehicle.split(' · ')[1] || ''))),
       h('ol', { className: 'cip-steps' }, STEPS.map((t, i) => h('li', { key: t, className: i === 0 ? 'done' : i === 1 ? 'now' : '' }, h('i', null), h('span', null, t)))),
       h('p', { className: 'cip-sub' }, 'A claims expert is reviewing your details. You can repair at any garage you choose.'),
-      h('div', { className: 'cip-btns' }, h('button', { className: 'cip-p', onClick: () => soon('Claim tracking is coming soon.') }, 'Track my claim'), h('button', { className: 'cip-s', onClick: onHistory }, 'View conversation')));
+      h('div', { className: 'cip-btns' }, h('button', { className: 'cip-p', onClick: onTrack }, 'Track my claim'), h('button', { className: 'cip-s', onClick: onHistory }, 'View conversation')));
     const Agent = open
       ? h('section', { className: 'agent-sm rise', style: { '--d': '120ms' }, 'aria-label': 'Talk to Asha' },
           h('div', { className: 'as-orb' }, h(window.CIC_BreathOrb, { size: 64 })),
@@ -150,7 +150,7 @@
           !open && h('section', { className: 'hero rise', style: { '--d': '60ms' }, 'aria-label': 'Talk to Asha' },
             h('div', { className: 'hero-glow', 'aria-hidden': true }),
             h('div', { className: 'hero-top' }, h('span', { className: 'hero-pill' }, h('i'), 'Asha · ACKO claims'), h('span', { className: 'hero-pill soft' }, 'Voice, any language')),
-            h('div', { className: 'hero-orb' }, h(window.CIC_BreathOrb, { size: 200 })),
+            h('div', { className: 'hero-orb' }, h(window.CIC_Orb, { phase: 'speaking', getLevels: lv, size: 250 })),
             h('div', { className: 'hero-say', 'aria-live': 'polite' }, h('span', { key: bi }, BUBBLES[bi])),
             h('h2', null, 'Tell us what happened'),
             h('p', null, 'Just talk, like a phone call. Asha guides you through every step.'),

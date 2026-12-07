@@ -194,6 +194,14 @@
       h('p', { className: 'fine' }, 'A surveyor confirms everything from your video. You can also just tell Asha.'));
   }
 
+  // Small preview of an uploaded image, kept with the chat history so the customer can view it later.
+  const makeThumb = (file) => new Promise((res) => {
+    if (!file || !file.type || !file.type.startsWith('image/')) return res('');
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { try { const k = Math.min(1, 520 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); res(cv.toDataURL('image/jpeg', 0.6)); } catch (e) { res(''); } URL.revokeObjectURL(url); };
+    img.onerror = () => { URL.revokeObjectURL(url); res(''); }; img.src = url;
+  });
+
   /* ---------- helpers ---------- */
   const pad = (n) => String(n).padStart(2, '0');
   const toLocalInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -272,7 +280,7 @@
     h('path', { className: 'sd-line', pathLength: 1, d: 'M14 3.5L22 6.5V13C22 18 18.5 22 14 24.5C9.5 22 6 18 6 13V6.5Z' }),
     h('path', { className: 'sd-tick', pathLength: 1, d: 'M10.2 13.8L13 16.6L18 10.8' }));
   window.CIC_ShieldDraw = SHIELD_DRAW;
-  function DonePanel({ claim, when, videoUrl, onHome, onChat }) {
+  function DonePanel({ claim, when, videoUrl, onHome, onChat, onTrack }) {
     const [loading, setLoading] = useState(true), [copied, setCopied] = useState(false), [msg, setMsg] = useState('');
     useEffect(() => { const t = setTimeout(() => setLoading(false), 3200); return () => clearTimeout(t); }, []);
     const reported = useRef(fmtDT(new Date())).current, v = claim.vehicle;
@@ -299,7 +307,7 @@
         ),
       h('div', { className: 'pg-f' },
         msg && h('div', { className: 'soon', role: 'status' }, msg),
-        h('button', { className: 'solid', onClick: () => soon('Claim tracking is coming soon.') }, 'Track my claim'),
+        h('button', { className: 'solid', onClick: onTrack }, 'Track my claim'),
         h('button', { className: 'ghost', onClick: () => soon('Chat with the claim handler is coming soon.') }, 'Chat with Claim Handler'),
         h('div', { className: 'linkrow' }, h('button', { className: 'link', onClick: onChat }, 'View conversation'), h('button', { className: 'link', onClick: onHome }, 'Back to home'))));
   }
@@ -352,6 +360,12 @@
     const callTool = async (name, args) => {
       const r = await api('/api/claim/tool', { name, args, state: claimRef.current });
       claimRef.current = r.state; setClaim(r.state); if (r.ok || name === 'document_uploaded' || name === 'vehicle_added') applyUi(r.next);
+      if (r.ok) {
+        const H = window.CIC_Hist;
+        if (name === 'finish_survey' && Object.keys(r.state.shots || {}).length) H.add('card', '', { kind: 'survey', eyebrow: 'Video survey', title: 'Self-survey video submitted', sub: 'Plate, front, damage and the whole car were captured with Asha.', cta: [{ label: 'View survey', action: 'survey' }] });
+        if (name === 'choose_settlement') H.add('card', '', { kind: 'settle', eyebrow: 'Claim type', title: r.state.settlement === 'quick' ? 'Quick settlement chosen' : 'Standard claim', sub: r.state.settlement === 'quick' ? 'Repair whenever you like. The approved amount goes to your account.' : 'Survey and garage repair. Repair at any garage you choose.' });
+        if (name === 'confirm_summary') H.add('card', '', { kind: 'summary', eyebrow: 'Review', title: 'Claim details confirmed', sub: 'You reviewed the incident, car and settlement details.' });
+      }
       return r;
     };
     const toModel = (r) => { const L = speakIn(); return { ok: r.ok, error: r.error, ...(L ? { speak_in: L + ' only' } : {}), next: { step: r.next.step, instruct: r.next.instruct } }; };
@@ -364,8 +378,11 @@
     useEffect(() => {
       if (!claim || !claim.raised || logged.current) return; logged.current = true;
       const v = claim.vehicle.model + ' · ' + claim.vehicle.reg;
-      window.CIC_Hist.add('claim', '', { claim_id: claim.claim_id, vehicle: v });
-      window.CIC_Hist.setClaim({ claim_id: claim.claim_id, incident: claim.incident, vehicle: v, settlement: claim.settlement, ts: Date.now() });
+      const dr = claim.driver === 'not_applicable' ? 'Nobody (car was parked)' : claim.driver === 'someone_else' ? (claim.driver_name || 'Someone else') : 'Myself';
+      const d = { what: claim.what_happened, damage: claim.damage_desc, when, driver: claim.incident === 'theft' ? '' : dr, injuries: claim.incident === 'theft' ? '' : (claim.injuries === 'yes' ? 'Yes' : 'No'),
+        car_where: (WHERE[claim.car_where] || '') + (claim.drivable === 'no' ? ' · towing requested' : claim.drivable === 'yes' ? ' · drivable' : ''), survey: !!claim.survey_done && Object.keys(claim.shots || {}).length > 0, vehicle: { model: claim.vehicle.model, variant: claim.vehicle.variant, reg: claim.vehicle.reg, ncb: claim.vehicle.ncb } };
+      window.CIC_Hist.add('claim', '', { claim_id: claim.claim_id, vehicle: v, title: claim.claim_id, sub: v });
+      window.CIC_Hist.setClaim({ claim_id: claim.claim_id, incident: claim.incident, vehicle: v, settlement: claim.settlement, ts: Date.now(), d });
     }, [claim && claim.raised]);
     useEffect(() => {
       if (started.current) return; started.current = true; let tm;
@@ -400,7 +417,8 @@
     const hangup = () => { voice.current && voice.current.stop('user'); if (!claimRef.current || !claimRef.current.incident) onExit(); };
     const goBack = () => { if (claimRef.current && claimRef.current.incident && !claimRef.current.raised && ui.mode !== 'blocked') setLeave(true); else { voice.current && voice.current.stop('user'); onExit(); } };
 
-    const onUploaded = async (file) => { const doc = pickDoc || ui.doc; setPickDoc(null); const r = await callTool('document_uploaded', { document: doc }); appEvent(`The customer added ${DOC_SHORT[doc]} on screen.`, r); };
+    const onUploaded = async (file) => { const doc = pickDoc || ui.doc; setPickDoc(null);
+      makeThumb(file).then(th => { const H = window.CIC_Hist, t = { name: (file && file.name) || '', thumb: th, ts: Date.now() }; H.setDoc(doc, t); H.add('card', '', { kind: 'doc', eyebrow: 'Document added', title: DOC_TITLE[doc], sub: t.name, thumb: th, cta: [{ label: 'View document', action: 'doc:' + doc }] }); }); const r = await callTool('document_uploaded', { document: doc }); appEvent(`The customer added ${DOC_SHORT[doc]} on screen.`, r); };
     const onCarNow = async () => { const r = await callTool('set_car_available', { available: 'yes' }); if (r.ok) appEvent('The customer tapped that the car is with them now.', r); };
     const onLater = async () => { if (pickDoc) { setPickDoc(null); return; } const doc = ui.doc; const r = await callTool('skip_document', { document: doc }); if (r.ok) appEvent(`The customer closed the upload screen: they do not have ${DOC_SHORT[doc]} right now.`, r); };
     const onCar = async (yes) => { const r = await callTool('confirm_vehicle', { confirmed: yes ? 'yes' : 'no' }); if (r.ok) appEvent(yes ? 'The customer tapped "Yes, this is my car" on screen.' : 'The customer tapped "No, add another car" on screen.', r); };
@@ -448,7 +466,7 @@
       ui.mode === 'draft' && h(DraftPanel, { onNow: onDocsNow, onHome: () => { voice.current && voice.current.stop('user'); onExit(); } }),
       ui.mode === 'later' && h(LaterPanel, { onNow: onCarNow, onHome: () => { voice.current && voice.current.stop('user'); onExit(); } }),
       ui.mode === 'blocked' && h(BlockedPanel, { onHome: onExit }),
-      ui.mode === 'done' && claim && claim.raised && h(DonePanel, { claim, when, videoUrl, onHome: onExit, onChat: () => { voice.current && voice.current.stop('user'); onExit('history'); } })
+      ui.mode === 'done' && claim && claim.raised && h(DonePanel, { claim, when, videoUrl, onHome: onExit, onChat: () => { voice.current && voice.current.stop('user'); onExit('history'); }, onTrack: () => { voice.current && voice.current.stop('user'); onExit('track'); } })
       )),
       min && PILL[ui.mode] && !(ui.mode === 'done' && !(claim && claim.raised)) && h('button', { className: 'minpill', onClick: () => setMin(false), 'aria-label': 'Open ' + PILL[ui.mode] }, h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d: 'M6 14l6-6 6 6' })), PILL[ui.mode]),
       ended && min && h('div', { className: 'again' }, h('button', { className: 'solid', onClick: () => onExit('again') }, 'Talk to Asha again'), h('button', { className: 'link', onClick: () => onExit('history') }, 'View conversation')),
