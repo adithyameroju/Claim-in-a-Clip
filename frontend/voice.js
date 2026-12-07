@@ -24,6 +24,7 @@
   function forgetToken() { try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} }
 
   async function api(path, body) {
+    if (window.CIC_Static && window.CIC_Static.on) return window.CIC_Static.api(path, body);
     const r = await fetch(BACKEND + path, {
       method: 'POST', headers: { 'x-demo-token': demoToken() || '', 'content-type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
@@ -197,6 +198,7 @@
 
     try {
       phase('connecting'); try { localStorage.removeItem('cic_lang'); } catch (e) {}
+      if (window.CIC_Static && window.CIC_Static.on) await window.CIC_Static.ensureKey();   // static hosting: ask for the visitor's own OpenAI key first
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false, channelCount: 1, voiceIsolation: true } });
       // Always open in English; the language locks to whatever the customer speaks first.
       sess = await api('/api/realtime/session', { language: 'auto', name: opts.name || '', returning: opts.returning || null });
