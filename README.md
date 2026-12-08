@@ -17,3 +17,11 @@ node test-flow.js         # deterministic checks of every claim journey
 ```
 
 The OpenAI key lives only in `backend/.env` and never reaches the browser. Vehicle data, quick-settlement eligibility and claim numbers are demo data; nothing is sent to Acko.
+
+## Try it on your phone
+
+Open https://adithyameroju.github.io/Claim-in-a-Clip/ or scan:
+
+![QR code](frontend/qr.png)
+
+You will be asked for your own OpenAI API key when you start the chat. It stays on your device.
