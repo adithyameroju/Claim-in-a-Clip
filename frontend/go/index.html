@@ -9,15 +9,22 @@ h1{font-size:20px;margin:0}p{margin:0;opacity:.75;font-size:14px;max-width:290px
 (async function () {
   const tok = (/[#&]t=([A-Za-z0-9_-]{8,128})/.exec(location.hash) || [])[1] || '';
   const say = (a, b) => { document.getElementById('t').textContent = a; document.getElementById('s').textContent = b; };
-  async function url() {
-    const r = await fetch('https://api.github.com/repos/adithyameroju/Claim-in-a-Clip/contents/tunnel.json?ref=tunnel&t=' + Date.now(), { headers: { Accept: 'application/vnd.github.raw' }, cache: 'no-store' });
-    if (!r.ok) throw 0; const j = await r.json(); return String(j.url || '').replace(/\/$/, '');
-  }
-  async function alive(u) { try { await fetch(u + '/health', { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(6000) }); return true; } catch (e) { return false; } }
+  // Two sources for the current address. raw.githubusercontent.com has no rate limit but may be up to 5 minutes old;
+  // the API is always fresh but allows only 60 lookups an hour per network (a shared office Wi-Fi used that up and left
+  // this page stuck). So: raw first, and the API only when the raw address does not answer (just after a tunnel change).
+  const SRC = [['https://raw.githubusercontent.com/adithyameroju/Claim-in-a-Clip/tunnel/tunnel.json?t=', {}],
+    ['https://api.github.com/repos/adithyameroju/Claim-in-a-Clip/contents/tunnel.json?ref=tunnel&t=', { headers: { Accept: 'application/vnd.github.raw' } }]];
+  async function get(src, opts) { const r = await fetch(src + Date.now(), Object.assign({ cache: 'no-store' }, opts)); if (!r.ok) throw 0; const j = await r.json(); return String(j.url || '').replace(/\/$/, ''); }
+  // A real answer from our server, not Cloudflare's "tunnel error" page (which a no-cors check would count as alive).
+  async function alive(u) { try { const r = await fetch(u + '/health', { cache: 'no-store', signal: AbortSignal.timeout(6000) }); return r.ok && (await r.json()).ok === true; } catch (e) { return false; } }
   for (let i = 0; ; i++) {
-    try { const u = await url(); if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(u) && await alive(u)) { location.replace(u + '/' + (tok ? '#t=' + tok : '')); return; } } catch (e) {}
+    let tried = '';
+    for (const [src, opts] of SRC) {
+      try { const u = await get(src, opts); if (u === tried) continue; tried = u;
+        if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(u) && await alive(u)) { location.replace(u + '/' + (tok ? '#t=' + tok : '')); return; } } catch (e) {}
+    }
     say('Waking Asha up…', 'The demo server is restarting. This page retries on its own, usually within a minute.');
-    await new Promise(r => setTimeout(r, i < 6 ? 4000 : 10000));
+    await new Promise(r => setTimeout(r, i < 6 ? 5000 : 15000));
   }
 })();
 </script></body></html>
