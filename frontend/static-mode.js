@@ -44,20 +44,22 @@
   async function ensureKey(note) { const k = get(); if (k && !note) return k; const n = await ask(note); if (!n) throw new Error('An OpenAI API key is needed to talk to Asha.'); return n; }
 
   const loadJs = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load the claim engine.')); document.head.appendChild(s); });
-  let engine; const eng = () => engine || (engine = loadJs('engine/flow.js?v=1').then(() => loadJs('engine/prompts.js?v=1')).then(() => ({ F: window.CIC_FLOW, P: window.CIC_PROMPTS })));
+  let engine; const eng = () => engine || (engine = loadJs('engine/flow.js?v=' + Date.now()).then(() => loadJs('engine/prompts.js?v=' + Date.now())).then(() => ({ F: window.CIC_FLOW, P: window.CIC_PROMPTS })));
 
   async function session(body, retry) {
     const { P } = await eng(), key = await ensureKey(retry && 'That key was not accepted by OpenAI. Check it and try again.');
-    const name = body.name, ret = body.returning && typeof body.returning === 'object' ? { claim_id: body.returning.claim_id, incident: body.returning.incident, vehicle: body.returning.vehicle, settlement: body.returning.settlement } : null;
+    const name = body.name, ret = body.returning && typeof body.returning === 'object' ? { claim_id: body.returning.claim_id, incident: body.returning.incident, vehicle: body.returning.vehicle, settlement: body.returning.settlement, next: ['pickup', 'tow', 'drop', 'quick'].includes(body.returning.next) ? body.returning.next : null } : null;
+    // Same turn-taking as the backend default: semantic VAD, auto eagerness (the app speeds it up for short answers).
+    const TURN = { type: 'semantic_vad', eagerness: 'auto', create_response: false, interrupt_response: false };
     const s = {
-      type: 'realtime', model: MODEL, instructions: P.buildInstructions(null, name, ret), tools: P.TOOLS, tool_choice: 'auto',
-      audio: { input: { transcription: { model: 'gpt-4o-transcribe', prompt: P.TRANSCRIBE_PROMPT }, turn_detection: { type: 'server_vad', threshold: 0.8, prefix_padding_ms: 300, silence_duration_ms: 750, create_response: false, interrupt_response: true }, noise_reduction: { type: 'near_field' } }, output: { voice: VOICE } },
+      type: 'realtime', model: MODEL, instructions: P.buildInstructions(null, name, ret), tools: P.TOOLS, tool_choice: 'auto', include: ['item.input_audio_transcription.logprobs'],
+      audio: { input: { transcription: { model: 'gpt-4o-transcribe', prompt: P.TRANSCRIBE_PROMPT }, turn_detection: TURN, noise_reduction: { type: 'near_field' } }, output: { voice: VOICE } },
     };
     const r = await fetch('https://api.openai.com/v1/realtime/client_secrets', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ expires_after: { anchor: 'created_at', seconds: 120 }, session: s }) });
     if (r.status === 401) { forget(); return retry ? Promise.reject(new Error('That OpenAI key was not accepted.')) : session(body, true); }
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((d.error && d.error.message) || 'OpenAI could not start the session (' + r.status + ').');
-    return { client_secret: d.value, expires_at: d.expires_at, model: MODEL, max_seconds: 900, opening: P.openingLine('auto', name, ret), language: 'auto', dead_air_note: P.DEAD_AIR_NOTE, transcribe_prompt: P.TRANSCRIBE_PROMPT, instructions: P.allInstructions(name, ret), langs: Object.fromEntries(Object.entries(P.LANGS).map(([k, v]) => [k, { tag: v.tag, name: v.name }])) };
+    return { client_secret: d.value, expires_at: d.expires_at, model: MODEL, voice: VOICE, turn_detection: TURN, speed: null, max_seconds: 900, opening: P.openingLine('auto', name, ret, body && ['video', 'resume'].includes(body.entry) ? body.entry : null), language: 'auto', dead_air_note: P.DEAD_AIR_NOTE, transcribe_prompt: P.TRANSCRIBE_PROMPT, instructions: P.allInstructions(name, ret), langs: Object.fromEntries(Object.entries(P.LANGS).map(([k, v]) => [k, { tag: v.tag, name: v.name }])) };
   }
   async function api(path, body) {
     body = body || {};

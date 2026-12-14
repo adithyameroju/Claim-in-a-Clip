@@ -5,11 +5,11 @@
   const { createElement: h, useRef, useEffect } = React;
 
   // Where the shot should sit in the frame (fractions of the box): x, y, w, h.
-  const ZONE = [
-    { x: .27, y: .42, w: .46, h: .2, label: 'NUMBER PLATE' },
-    { x: .08, y: .2, w: .84, h: .46, label: 'FRONT OF THE CAR' },
+  const ZONE = [   // the four video steps, in order
+    { x: .2, y: .5, w: .6, h: .28, label: 'NUMBER PLATE' },
+    { x: .18, y: .2, w: .64, h: .6, label: 'CHASSIS NUMBER' },
     { x: .2, y: .22, w: .6, h: .5, label: 'DAMAGE' },
-    { x: .05, y: .18, w: .9, h: .6, label: 'WHOLE CAR' },
+    { x: .05, y: .18, w: .9, h: .6, label: 'WALK-AROUND' },
   ];
   const GW = 48, GH = 30;
 

@@ -15,15 +15,20 @@
     useEffect(() => { const el = refs[section] && refs[section].current; if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); }, []);
     const soon = (t) => { setToast(t); setTimeout(() => setToast(''), 2200); };
     const quick = c.settlement === 'quick';
-    const steps = [
+    // Live status from the claim handler (Control Centre, demo only); falls back to the saved timeline.
+    const [live, setLive] = useState(null);
+    useEffect(() => { let on = true; const get = () => window.CIC_Voice && window.CIC_Voice.claimStatus && window.CIC_Voice.claimStatus(c.claim_id).then(r => { if (on && r) setLive(r); }); get(); const t = setInterval(get, 15000); return () => { on = false; clearInterval(t); }; }, []);
+    const LIVE_TXT = { 'Reported': 'You registered the claim with Asha.', 'Under review': 'A claims expert is going through everything to approve it.', 'Survey scheduled': 'An Acko survey executive inspects the car in person.' + (d.visit ? ' ' + d.visit + '.' : ''), 'Survey done': 'The survey executive has inspected the car.', 'Approved': 'Your claim is approved.', 'Amount shared': 'The settlement amount is shared with you.', 'Car with garage': 'Your car is at ' + (d.garage || 'the garage') + '.', 'Repair in progress': 'The garage is repairing your car.', 'Repair complete': 'Your car is ready.', 'Settled': quick ? 'The amount goes to your bank.' : 'The claim is settled.', 'Closed': 'The claim is closed.' };
+    const steps = live ? live.steps.map((t, i) => [t, LIVE_TXT[t] || '', i === 0 ? fmt(c.ts) : i === live.index ? 'Now' : '', i < live.index || (i === live.index && i === live.steps.length - 1) ? 'done' : i === live.index ? 'now' : '']) : [
       ['Claim reported', 'You registered the claim with Asha.', fmt(c.ts), 'done'],
-      ['Under review', 'A claims expert is reviewing your details and documents.', 'In progress', 'now'],
-      ['Cost breakdown shared', quick ? 'After approval, the quick settlement amount is shared with you.' : 'After approval, the repair estimate is shared with you.', 'Within a few days after claim approval', ''],
-      ['Settled', 'The amount is credited to your account and the claim is closed.', '', ''],
+      ...(c.settlement === 'survey' && d.visit ? [['Survey visit booked', 'An Acko survey executive inspects the car in person.', d.visit, 'now']] : []),
+      ['Under review', 'A claims expert is going through everything to approve it.', c.settlement === 'survey' && d.visit ? 'After the visit' : 'In progress', c.settlement === 'survey' && d.visit ? '' : 'now'],
+      ['Cost breakdown shared', quick ? 'After approval, the quick settlement amount is shared with you.' : 'After approval, the repair estimate is shared with you.', 'After approval', ''],
+      ['Settled', quick ? 'The amount goes to your bank and the claim is closed.' : 'Your car is repaired and the claim is closed.', '', ''],
     ];
     const Row = (k, v) => v ? h('div', { className: 'tk-row', key: k }, h('small', null, k), h('span', null, v)) : null;
     const veh = d.vehicle || {};
-    const list = c.incident === 'theft' ? ['fir', 'dl_owner'] : ['rc', 'dl_owner'];
+    const list = ['dl_owner', 'rc'];
     const viewing = open && docs[open];
     return h('div', { className: 'track', style: { width: '100%', height: '100%', display: 'flex', flexDirection: 'column' } },
       toast && h('div', { className: 'ptoast', role: 'status' }, toast),
@@ -31,22 +36,21 @@
       h('div', { className: 'tk-body' },
         h('section', { className: 'tk-hero', ref: refs.status },
           h('div', { className: 'tk-ring', 'aria-hidden': true }, window.CIC_ShieldDraw ? window.CIC_ShieldDraw(64) : null),
-          h('div', null, h('span', { className: 'tk-chip' }, h('i'), 'Under review'), h('b', null, 'We are reviewing your claim'), h('small', null, 'No action needed from you right now.'))),
+          h('div', null, h('span', { className: 'tk-chip' }, h('i'), live ? live.status : 'Under review'), h('b', null, live && ['Settled', 'Closed'].includes(live.status) ? 'Your claim is ' + live.status.toLowerCase() : live && live.status === 'Survey scheduled' ? 'Your survey visit is booked' : 'We are reviewing your claim'), h('small', null, 'No action needed from you right now.'))),
         h('section', { className: 'tk-card' }, h('h3', null, 'Claim progress'),
           h('ol', { className: 'tk-steps' }, steps.map(([t, s, tag, st], i) => h('li', { key: t, className: st, style: { animationDelay: .1 + i * .1 + 's' } }, h('i', null, st === 'done' ? Svg(IC.tick, 13, 3) : null), h('div', null, h('b', null, t), h('small', null, s), tag && h('em', null, tag)))))),
         h('section', { className: 'tk-card', ref: refs.details }, h('h3', null, 'Claim details'),
-          h('div', { className: 'tk-car' }, h('img', { src: 'assets/img-car.png', alt: '' }), h('div', null, h('b', null, (veh.model || (c.vehicle || '').split(' · ')[0] || 'Your car') + (veh.variant ? ' ' + veh.variant : '')), h('span', { className: 'plate-in' }, h('em', null, h('u', null), 'IND'), h('b', null, veh.reg || (c.vehicle || '').split(' · ')[1] || '')))),
-          Row('Claim type', c.incident === 'theft' ? 'Theft' : quick ? 'Quick settlement' : 'Standard claim'),
-          Row('What happened', d.what), Row('Damage', d.damage), Row('Date and time of incident', d.when ? fmt(d.when) : ''),
-          Row('Who was driving', d.driver), Row('Deaths or serious injuries', d.injuries), Row('Car location', d.car_where)),
+          h('div', { className: 'tk-car' }, h('img', { src: window.CIC_carImg(veh.model || (c.vehicle || '')), alt: '' }), h('div', null, h('b', null, (veh.model || (c.vehicle || '').split(' · ')[0] || 'Your car') + (veh.variant ? ' ' + veh.variant : '')), h('span', { className: 'plate-in' }, h('em', null, h('u', null), 'IND'), h('b', null, veh.reg || (c.vehicle || '').split(' · ')[1] || '')))),
+          Row('Claim type', quick ? 'Quick settlement' : c.settlement === 'survey' ? 'Physical survey' : 'Garage repair'), Row('Survey visit', d.visit), Row('Garage', d.garage), Row('Pickup', d.pickup), Row('Preliminary assessment', d.assessment),
+          Row('What happened', d.what), Row('How it happened', d.how), Row('Another vehicle involved', d.other), Row('Damage', d.damage), Row('Date and time of incident', d.when ? fmt(d.when) : ''),
+          Row('Was anyone driving', d.driver), Row('Anyone seriously hurt', d.injuries), Row('Car location', d.car_where)),
         h('section', { className: 'tk-card', ref: refs.docs }, h('h3', null, 'Documents'),
           h('div', { className: 'tk-docs' }, list.map(k => { const v = docs[k]; return h('button', { key: k, className: 'tk-doc' + (v ? ' ok' : ''), disabled: !v, onClick: () => setOpen(k), 'aria-label': DOCS[k][0] + (v ? ', view' : ', not uploaded') },
             h('span', { className: 'tk-dt' }, v && v.thumb ? h('img', { src: v.thumb, alt: '' }) : Svg(IC.doc, 26, 1.6)), h('b', null, DOCS[k][0]), h('small', null, v ? 'Uploaded · tap to view' : 'Pending')); }))),
-        c.incident !== 'theft' && h('section', { className: 'tk-card', ref: refs.survey }, h('h3', null, 'Video survey'),
-          h('div', { className: 'tk-sv' }, h('i', null, Svg(IC.video, 22, 1.8)), h('div', null, h('b', null, d.survey ? 'Self-survey video submitted' : 'Video survey not taken'), h('small', null, d.survey ? 'Number plate, front, damage close-up and the whole car were guided by Asha.' : 'A surveyor will check the car in person.')))),
+        h('section', { className: 'tk-card', ref: refs.survey }, h('h3', null, 'Video survey'),
+          h('div', { className: 'tk-sv' }, h('i', null, Svg(IC.video, 22, 1.8)), h('div', null, h('b', null, d.survey ? 'Video survey submitted' : 'Video survey not taken'), h('small', null, d.survey ? (d.shots != null ? d.shots + ' of 4 steps captured' + (d.shots_skipped ? ', ' + d.shots_skipped + ' skipped' : '') : 'The car filmed') + ' with Asha (number plate, chassis number, damage, walk-around). Sent to the claim handler.' : 'A surveyor will check the car in person.')))),
         h('section', { className: 'tk-card help' }, h('h3', null, 'Need help?'),
-          h('button', { className: 'tk-btn p', onClick: onTalk }, Svg(IC.mic, 18, 2), 'Ask Asha'),
-          h('button', { className: 'tk-btn', onClick: () => soon('Chat with the claim handler is coming soon.') }, Svg(IC.chat, 18, 2), 'Chat with Claim Handler'))),
+          h('button', { className: 'tk-btn p', onClick: onTalk }, Svg(IC.mic, 18, 2), 'Ask Asha'))),
       viewing && h('div', { className: 'tk-lb', role: 'dialog', 'aria-label': DOCS[open][0], onClick: () => setOpen(null) },
         h('div', { className: 'tk-lbc', onClick: e => e.stopPropagation() },
           h('header', null, h('div', null, h('b', null, DOCS[open][0]), h('small', null, viewing.name || '')), h('button', { onClick: () => setOpen(null), 'aria-label': 'Close' }, Svg(IC.close, 20, 2.2))),

@@ -13,12 +13,18 @@ publish() { # writes tunnel.json on the 'tunnel' branch (address only, no secret
 }
 while true; do
   ensure_server
-  : > "$LOG"; cloudflared tunnel --url http://localhost:8787 >"$LOG" 2>&1 & TP=$!
-  URL=""; for i in $(seq 1 40); do URL=$(grep -o "https://[a-z0-9-]*\.trycloudflare\.com" "$LOG" | tail -1); [ -n "$URL" ] && break; sleep 2; done
+  : > "$LOG"; cloudflared tunnel --protocol http2 --metrics 127.0.0.1:20241 --url http://localhost:8787 >"$LOG" 2>&1 & TP=$!
+  URL=""; for i in $(seq 1 40); do URL=$(grep -a -o -E "https://[a-z0-9-]*\.trycloudflare\.com" "$LOG" | grep -v "^https://api\." | tail -1); [ -n "$URL" ] && break; sleep 2; done
   if [ -n "$URL" ]; then sleep 8; publish "$URL" && echo "$(date +%T) live at $URL"; fi
   # watchdog: restart the tunnel when it stops answering
-  fails=0; while kill -0 $TP 2>/dev/null; do ensure_server
-    if curl -s -m 8 -o /dev/null "$URL/health"; then fails=0; else fails=$((fails+1)); fi
-    [ $fails -ge 3 ] && break; sleep 20; done
+  # (resolves through 1.1.1.1: this Mac's own DNS can lag on a brand-new trycloudflare name, which used to kill healthy tunnels)
+  # Two checks every 15 s: cloudflared's own /ready (is it connected to Cloudflare right now?) and the public address.
+  # Not connected for 45 s, or the public address failing for 2 minutes, means a fresh tunnel.
+  H=${URL#https://}; nr=0; pf=0; while kill -0 $TP 2>/dev/null; do ensure_server
+    if curl -s -f -m 3 -o /dev/null http://127.0.0.1:20241/ready; then nr=0; else nr=$((nr+1)); fi
+    IP=$(dig +short @1.1.1.1 "$H" A 2>/dev/null | grep -E '^[0-9.]+$' | head -1)
+    if [ -n "$IP" ] && curl -s -f -m 8 -o /dev/null --resolve "$H:443:$IP" "$URL/health"; then pf=0; else pf=$((pf+1)); fi
+    if [ $nr -ge 3 ] || [ $pf -ge 8 ]; then echo "$(date +%T) tunnel down (not-ready=$nr public-fails=$pf), restarting"; break; fi
+    sleep 15; done
   kill $TP 2>/dev/null; sleep 3
 done

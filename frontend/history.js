@@ -8,6 +8,9 @@
   const setClaim = (c) => { const t = load(); t.claim = c; save(t); };
   const setDoc = (d, v) => { const t = load(); t.docs[d] = v; save(t); };
   const claim = () => load().claim;
+  // A claim saved as a draft (step 11: licence and RC not uploaded yet). Kept for this visit only; a fresh open clears it.
+  const setDraft = (d) => { const t = load(); t.draft = d || null; save(t); };
+  const draft = () => load().draft || null;
   const docs = () => load().docs;
 
   const pad = (n) => String(n).padStart(2, '0');
@@ -70,10 +73,10 @@
   const preview = (mode) => {
     if (mode === 'fresh') { try { localStorage.removeItem(KEY); } catch (e) {} return; }
     const ts = Date.now() - 36e5, m = (k, text, dt, x) => ({ k, text, ts: ts + dt * 6e4, ...(x || {}) });
-    const d = { what: 'A coconut fell on my parked car', damage: 'Bonnet dented', when: 'Yesterday, 9:30 AM', driver: 'Nobody (car was parked)', injuries: 'No', car_where: 'With me, drivable', survey: true, vehicle: { model: 'Maruti Swift Dzire', variant: 'LXI', reg: 'MH02 DO 1017', ncb: '20%' } };
-    const claim = { claim_id: 'ACKO-DEMO-482913', incident: 'A coconut fell on my parked car', vehicle: 'Maruti Swift Dzire LXI · MH02 DO 1017', settlement: 'quick', ts: ts + 20 * 6e4, d };
-    const msgs = [m('ai', 'Hi, I am Asha from Acko, here to help you with your claim. So, what happened?', 0), m('me', 'A coconut fell on my parked car and the bonnet is dented.', 1), m('ai', 'Sorry to hear that. Is this your Maruti Swift Dzire?', 2), m('me', 'Yes, that is my car.', 3), m('card', '', 8, { kind: 'survey', eyebrow: 'Video survey', title: 'Self-survey video submitted', sub: 'Plate, front, damage and the whole car were captured with Asha.', cta: [{ label: 'View survey', action: 'survey' }] }), m('card', '', 14, { kind: 'settle', eyebrow: 'Claim type', title: 'Quick settlement chosen', sub: 'Repair whenever you like. The approved amount goes to your account.' }), m('claim', '', 20, { claim_id: claim.claim_id, vehicle: claim.vehicle, title: claim.claim_id, sub: claim.vehicle })];
+    const d = { what: 'A coconut fell on my parked car', damage: 'Bonnet dented', when: 'Yesterday, 9:30 AM', driver: 'Nobody, the car was parked', injuries: 'No', car_where: 'With me · drivable', survey: true, zones: 8, vehicle: { model: 'Maruti Swift Dzire', variant: 'LXI', reg: 'MH02 DO 1017', ncb: '20%' } };
+    const claim = { claim_id: 'ACKO-MTR-2612-482913', incident: 'A coconut fell on my parked car', vehicle: 'Maruti Swift Dzire LXI · MH02 DO 1017', settlement: 'quick', ts: ts + 20 * 6e4, d };
+    const msgs = [m('ai', "Hello, this is Asha, Acko's AI claim assistant. I'm here to help you with your claim, so you don't have to worry about anything right now. Can you tell me, what happened?", 0), m('me', 'A coconut fell on my parked car yesterday and the bonnet is dented.', 1), m('ai', 'So your Swift Dzire was parked yesterday when a coconut fell and dented the bonnet, nobody was hurt, and the car is with you and drivable. Is that right?', 2), m('me', 'Yes, that is right.', 3), m('card', '', 4, { kind: 'summary', eyebrow: 'Summary', title: 'Claim details confirmed', sub: 'You checked what happened, the damage and the car.' }), m('card', '', 8, { kind: 'survey', eyebrow: 'Video survey', title: 'Walk-around video submitted', sub: '8 of 8 sides of the car filmed with Asha. Sent to the claim handler.', cta: [{ label: 'View survey', action: 'survey' }] }), m('card', '', 14, { kind: 'settle', eyebrow: 'Claim type', title: 'Quick settlement chosen', sub: 'The approved amount goes to your bank. Repair whenever it suits you.' }), m('claim', '', 20, { claim_id: claim.claim_id, vehicle: claim.vehicle, title: claim.claim_id, sub: claim.vehicle })];
     const docs = {}; try { localStorage.setItem(KEY, JSON.stringify({ msgs, claim, docs })); } catch (e) {}
   };
-  window.CIC_Hist = { preview, load, add, setClaim, setDoc, claim, docs, History, fmtDT, hm, Svg };
+  window.CIC_Hist = { preview, load, add, setClaim, setDraft, draft, setDoc, claim, docs, History, fmtDT, hm, Svg };
 })();

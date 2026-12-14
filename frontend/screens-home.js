@@ -23,7 +23,8 @@
       menu && h('div', { className: 'pv-menu', role: 'menu', 'aria-label': 'Preview a flow' },
         h('small', null, 'Preview a flow'),
         h('button', { role: 'menuitem', onClick: () => pick('fresh') }, h('i', { className: 'pv-i a' }, '+'), h('span', null, h('b', null, 'Fresh flow'), h('em', null, 'No claim raised yet'))),
-        h('button', { role: 'menuitem', onClick: () => pick('claimed') }, h('i', { className: 'pv-i b' }, '✓'), h('span', null, h('b', null, 'Claim raised flow'), h('em', null, 'A claim is already in progress')))),
+        h('button', { role: 'menuitem', onClick: () => pick('claimed') }, h('i', { className: 'pv-i b' }, '✓'), h('span', null, h('b', null, 'Claim raised flow'), h('em', null, 'A claim is already in progress'))),
+        h('button', { role: 'menuitem', onClick: () => pick('video') }, h('i', { className: 'pv-i c' }, h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('rect', { x: 3, y: 6, width: 13, height: 12, rx: 2.5 }), h('path', { d: 'M16 10l5-3v10l-5-3z' }))), h('span', null, h('b', null, 'Video survey flow'), h('em', null, 'Start with the video, then the claim')))),
       items.map(([k, label, icon]) => h('button', { key: k, className: (tab === k ? 'on ' : '') + (k === 'claims' ? 'claims-tab ' : '') + (ping && k === 'claims' ? 'ping' : ''), onPointerDown: () => down(k), onPointerUp: up, onPointerLeave: up, onPointerCancel: up, onContextMenu: (e) => { if (k === 'home' && onPreview) e.preventDefault(); }, onClick: () => { if (fired.current) { fired.current = false; return; } onTab(k); }, 'aria-current': tab === k ? 'page' : undefined },
         ping && k === 'claims'
           ? h('span', { className: 'shield-slot', 'aria-hidden': true }, window.CIC_ShieldDraw(28))
@@ -39,24 +40,21 @@
   const Ambulance = h('svg', { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: '#121212', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
     h('path', { d: 'M3 17V7a1 1 0 0 1 1-1h9v11M13 9h4l3 3v5h-2M3 17h2M9 17h6' }), h('circle', { cx: 7, cy: 17, r: 2 }), h('circle', { cx: 17, cy: 17, r: 2 }), h('path', { d: 'M8 9v3M6.5 10.5h3' }));
 
-  // Rich tooltip pointing at the Claims tab: animated Asha orb + live-looking waveform.
-  const WAVE = h('span', { className: 'wave', 'aria-hidden': true }, [0, 1, 2, 3, 4].map(i => h('i', { key: i, style: { animationDelay: i * 0.4 + 's' } })));
-  const slow = () => { const t = performance.now() / 1000; return { mic: 0, ai: .4 + .15 * Math.sin(t * 1.1) }; };
-
   // Spotlight: the page dims softly (fade only) and the Claims tab stays lit. No pointer, no circles.
   function Spot() {
     return h('div', { className: 'spot', 'aria-hidden': true }, h('i', { className: 'spot-hole' }));
   }
 
+  // Figma ACKATHON 80:2493: light card, Asha's photo on the right, purple "Talk to Asha" pill.
   function Coach({ onTry, onClose }) {
-    return h('div', { className: 'coach', role: 'dialog', 'aria-label': 'Meet Asha, your claims assistant' },
-      h('div', { className: 'coach-b' },
-        h('div', { className: 'coach-orb orbc' }, h(window.CIC_Orb, { phase: 'speaking', getLevels: slow, size: 120 })),
-        h('div', { className: 'coach-t' },
-          h('b', null, 'Meet Asha'), h('span', null, 'Need to raise a claim? Just talk to her. No forms, no waiting.'),
-          h('div', { className: 'coach-row' }, WAVE, h('button', { className: 'coach-go', onClick: onTry }, 'Try it'))),
-        h('button', { className: 'coach-x', onClick: onClose, 'aria-label': 'Close tip' }, '×'),
-        h('i', { className: 'coach-arrow' })));
+    return h('div', { className: 'coach tipx', role: 'dialog', 'aria-label': 'Talk to Asha, your claims assistant' },
+      h('div', { className: 'tipx-b' },
+        h('div', { className: 'tipx-t' },
+          h('div', { className: 'tipx-copy' }, h('b', null, 'Need to raise a claim? Talk to Asha.'), h('span', null, 'Your personal AI assistant.')),
+          h('button', { className: 'tipx-go', onClick: onTry }, 'Talk to Asha')),
+        h('div', { className: 'tipx-img' }, h('img', { src: A('asha.png'), alt: '' })),
+        h('button', { className: 'tipx-x', onClick: onClose, 'aria-label': 'Close tip' }, '×')),
+      h('i', { className: 'tipx-arrow', 'aria-hidden': true }));
   }
 
   function Home({ onTab, name, onEditName, onPreview }) {
@@ -125,21 +123,25 @@
     ['Admitted and discharged on the same day?', "If you were admitted to a hospital and discharged within 24 hours, you're eligible for reimbursement under your health policy.", 'cl-daycare.png'],
   ];
 
-  const BUBBLES = ['Hi, I am Asha. Tell me what happened.', 'Accident? I will guide you on a quick video.', 'Stolen car? I will help you step by step.', 'Speak in your own language.'];
   const BackBtn = (onClick) => h('button', { className: 'back-btn dark', onClick, 'aria-label': 'Back' }, window.CIC_BackIcon || '‹');
 
-  function Claims({ onTab, onStartVoice, onHistory, onTrack, onPreview, name }) {
-    const [bi, setBi] = React.useState(0);
-    React.useEffect(() => { const id = setInterval(() => setBi(i => (i + 1) % BUBBLES.length), 3200); return () => clearInterval(id); }, []);
+  function Claims({ onTab, onStartVoice, onHistory, onTrack, onFinishDraft, onPreview, name }) {
     // Decorative idle motion only: these levels are not microphone input.
     const lv = () => { const t = performance.now() / 1000; return { mic: 0, ai: .38 + .26 * Math.sin(t * 2.4) * Math.sin(t * .9 + 1) }; };
     const [toast, setToast] = React.useState('');
     const open = window.CIC_Hist && window.CIC_Hist.claim();      // a claim already raised on this device
     const soon = (t) => { setToast(t); setTimeout(() => setToast(''), 2200); };
+    const draft = !open && window.CIC_Hist && window.CIC_Hist.draft && window.CIC_Hist.draft();   // saved as a draft: licence and RC still to upload
+    const draftVideo = !!(draft && draft.claim.video_later && draft.claim.video !== 'done'), draftDocs = draft ? (draft.claim.docs.rc ? 1 : 0) + (draft.claim.docs.dl_owner ? 1 : 0) : 0;
+    const Draft = draft && h('section', { className: 'cip rise', 'aria-label': 'Draft claim', style: { '--d': '40ms' } },
+      h('div', { className: 'cip-top' }, h('span', { className: 'cip-chip' }, h('i'), 'Draft claim'), h('b', null, 'Not filed yet')),
+      h('div', { className: 'cip-car' }, h('img', { src: window.CIC_carImg(draft.claim.vehicle.model), alt: '' }), h('div', null, h('b', null, draft.claim.vehicle.model), h('span', null, draft.claim.vehicle.reg))),
+      h('p', { className: 'cip-sub' }, draftVideo ? (draftDocs < 2 ? 'Upload your driving licence and RC, then finish the short video of your car. ' + draftDocs + ' of 2 added.' : 'Finish the short video of your car with Asha, then file your claim.') : 'Upload your driving licence and RC, check the details and file your claim. ' + draftDocs + ' of 2 added.'),
+      h('div', { className: 'cip-btns' }, h('button', { className: 'cip-p', onClick: onFinishDraft }, draftVideo && draftDocs === 2 ? 'Finish the video' : 'Upload and file'), h('button', { className: 'cip-s', onClick: onHistory }, 'View conversation')));
     const STEPS = ['Reported', 'Under review', 'Cost shared', 'Settled'];
     const Progress = open && h('section', { className: 'cip rise', 'aria-label': 'Claim in progress', style: { '--d': '40ms' } },
       h('div', { className: 'cip-top' }, h('span', { className: 'cip-chip' }, h('i'), 'Claim in progress'), h('b', null, open.claim_id)),
-      h('div', { className: 'cip-car' }, h('img', { src: 'assets/img-car.png', alt: '' }), h('div', null, h('b', null, open.vehicle.split(' · ')[0]), h('span', null, open.vehicle.split(' · ')[1] || ''))),
+      h('div', { className: 'cip-car' }, h('img', { src: window.CIC_carImg(open.vehicle), alt: '' }), h('div', null, h('b', null, open.vehicle.split(' · ')[0]), h('span', null, open.vehicle.split(' · ')[1] || ''))),
       h('ol', { className: 'cip-steps' }, STEPS.map((t, i) => h('li', { key: t, className: i === 0 ? 'done' : i === 1 ? 'now' : '' }, h('i', null), h('span', null, t)))),
       h('p', { className: 'cip-sub' }, 'A claims expert is reviewing your details. You can repair at any garage you choose.'),
       h('div', { className: 'cip-btns' }, h('button', { className: 'cip-p', onClick: onTrack }, 'Track my claim'), h('button', { className: 'cip-s', onClick: onHistory }, 'View conversation')));
@@ -155,16 +157,16 @@
         h('div', { style: { background: '#eaeafd', padding: '14px 16px 24px', display: 'flex', flexDirection: 'column', gap: 16 } },
           h('div', { className: 'hd-row' }, h('div', { className: 'row', style: { gap: 6 } }, BackBtn(() => onTab('home')), h('h1', { className: 'h2', style: { margin: 0 } }, 'Claims')),
             h('button', { className: 'hist', onClick: onHistory }, h('img', { src: A('cl-history.svg'), alt: '', width: 16, height: 16 }), 'History')),
-          Progress, Agent,
-          !open && h('section', { className: 'hero rise', style: { '--d': '60ms' }, 'aria-label': 'Talk to Asha' },
-            h('div', { className: 'hero-glow', 'aria-hidden': true }),
-            h('div', { className: 'hero-top' }, h('span', { className: 'hero-pill' }, h('i'), 'Asha · ACKO claims'), h('span', { className: 'hero-pill soft' }, 'Voice, any language')),
-            h('div', { className: 'hero-orb' }, h(window.CIC_Orb, { phase: 'speaking', getLevels: lv, size: 250 })),
-            h('div', { className: 'hero-say', 'aria-live': 'polite' }, h('span', { key: bi }, BUBBLES[bi])),
-            h('h2', null, 'Tell us what happened'),
-            h('p', null, 'Just talk, like a phone call. Asha guides you through every step.'),
-            h('button', { className: 'cta-voice light', onClick: onStartVoice }, h('span', { className: 'cta-mic' }, MicIcon(20)), 'Talk to Asha'),
-            h('ul', { className: 'hero-chips' }, ['Accident', 'Theft', 'Video survey', 'No forms'].map(t => h('li', { key: t }, t)))),
+          Progress, Draft, Agent,
+          // Figma ACKATHON 91:2510: light card, language strip with Asha's photo, dark "Talk to Asha" button.
+          !open && h('section', { className: 'askc rise', style: { '--d': '60ms' }, 'aria-label': 'Talk to Asha' },
+            h('div', { className: 'askc-hd' }, h('h2', null, 'Tell Asha what happened'), h('p', null, 'Just talk, like a phone call.', h('br'), 'Our AI assistant takes it from there')),
+            h('div', { className: 'askc-act' },
+              h('div', { className: 'askc-lang' },
+                h('div', { className: 'askc-lt' }, h('b', null, 'Speak English, Hindi or Hinglish'), h('span', null, 'Asha follows whichever language you use, without any hesitation.')),
+                h('span', { className: 'askc-face', 'aria-hidden': true }, h('img', { src: A('asha.png'), alt: '' })),
+                h('span', { className: 'askc-hi', lang: 'kn' }, 'ನಮಸ್ಕಾರ 👋🏻')),
+              h('button', { className: 'askc-go', onClick: onStartVoice }, 'Talk to Asha'))),
           open ? h('button', { className: 'btn-alt', onClick: onStartVoice }, 'Report a new incident') : h('button', { className: 'btn-alt', onClick: () => alert('The step-by-step form is coming soon.') }, 'File with the form instead')),
         h('div', { className: 'rise', style: { '--d': '200ms', padding: '24px 0 40px', display: 'flex', flexDirection: 'column', gap: 16 } },
           h('h2', { className: 'h2', style: { padding: '0 16px', color: '#000' } }, 'How claims work at ACKO'),
