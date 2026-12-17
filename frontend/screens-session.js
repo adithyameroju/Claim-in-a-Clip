@@ -666,6 +666,7 @@
         }
         voice.current = await window.CIC_Voice.startVoice({
           language, name, returning, entry: entry || null, firstNote,
+          step: () => stepNow.current.step, claim: () => claimRef.current,   // read by the screen preview (tour.js) only
           onPhase: (p) => { setPhaseCalm(p); if (p !== 'connecting' && !tm) tm = setInterval(() => setSecs(s => s + 1), 1000); },
           onUserText: (t) => { window.CIC_Hist.add('me', t); setLines(l => [...l, { who: 'me', text: t }]); },
           onAssistantText: (t) => { window.CIC_Hist.add('ai', t); setLines(l => [...l, { who: 'ai', text: t }]); },

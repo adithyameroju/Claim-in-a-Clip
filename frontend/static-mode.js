@@ -16,11 +16,13 @@
   .kmo input[type=password],.kmo input[type=text]{height:50px;border-radius:14px;border:1.5px solid #d9d3f3;padding:0 14px;font-size:15px;font-family:ui-monospace,monospace;outline:none} .kmo input:focus{border-color:#4e29bb;box-shadow:0 0 0 3px rgba(78,41,187,.15)}
   .kmo label{display:flex;gap:8px;align-items:center;font-size:13px;color:#5d5782}
   .kmo .kb{display:flex;gap:10px} .kmo button{height:50px;border-radius:25px;border:0;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit} .kmo .p{flex:1;background:#4e29bb;color:#fff} .kmo .p:disabled{opacity:.45} .kmo .s{padding:0 20px;background:#f1eefe;color:#3a1b9c}
+  .kmo .t{height:50px;background:#fff;color:#3a1b9c;border:1.5px solid #4e29bb} .kmo .tc{text-align:center;margin-top:-4px}
+  .kmo .or{display:flex;align-items:center;gap:10px;color:#8a84ad;font-size:12px} .kmo .or::before,.kmo .or::after{content:'';flex:1;height:1px;background:#e4e0f5}
   .kmo .e{color:#b3261e;font-size:13px;min-height:16px} .kmo small{font-size:11.5px;color:#8a84ad;line-height:16px}
   @keyframes kmf{from{opacity:0}to{opacity:1}} @keyframes kmu{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}`;
   document.head.appendChild(css);
 
-  function ask(note) {
+  function ask(note, tour) {
     return new Promise((resolve) => {
       const host = document.querySelector('.phone') || document.body;
       const o = document.createElement('div'); o.className = 'kmo'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'OpenAI API key');
@@ -30,13 +32,17 @@
         <label><input type="checkbox" name="r"> Remember on this device</label>
         <div class="e" role="alert"></div>
         <div class="kb"><button type="button" class="s">Cancel</button><button type="submit" class="p" disabled>Start chat</button></div>
-        <small>Voice use is billed to your OpenAI account. Use a key with a spending limit, and remove it from this device when you are done.</small></form>`;
+        <small>Voice use is billed to your OpenAI account. Use a key with a spending limit, and remove it from this device when you are done.</small>${tour ? `
+        <div class="or"><span>or</span></div>
+        <button type="button" class="t">Explore the screens without a key</button>
+        <small class="tc">Tap through every step of the claim with sample answers. No voice, no AI.</small>` : ''}</form>`;
       host.appendChild(o);
       const f = o.firstChild, inp = f.k, go = f.querySelector('.p'), er = f.querySelector('.e');
       if (note) er.textContent = note;
       const done = (v) => { o.remove(); resolve(v); };
       inp.addEventListener('input', () => { go.disabled = inp.value.trim().length < 20; er.textContent = ''; });
       f.querySelector('.s').onclick = () => done(null);
+      if (tour) f.querySelector('.t').onclick = () => done('tour');
       f.onsubmit = (e) => { e.preventDefault(); const k = inp.value.trim(); if (!/^sk-[A-Za-z0-9_\-]{16,}$/.test(k)) { er.textContent = 'That does not look like an OpenAI API key (it starts with sk-).'; return; } save(k, f.r.checked); done(k); };
       setTimeout(() => inp.focus(), 80);
     });
@@ -70,5 +76,5 @@
     }
     throw new Error('not_found');
   }
-  window.CIC_Static = { on: true, api, ensureKey, forget };
+  window.CIC_Static = { on: true, api, ensureKey, forget, ask, hasKey: () => !!get() };
 })();

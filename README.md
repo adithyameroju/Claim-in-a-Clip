@@ -25,3 +25,5 @@ Open https://adithyameroju.github.io/Claim-in-a-Clip/ or scan:
 ![QR code](frontend/qr.png)
 
 You will be asked for your own OpenAI API key when you start the chat. It stays on your device.
+
+No key? Tap **Explore the screens without a key** on that prompt. It walks through every step of the claim with sample answers: one tap moves each spoken step on, and the screens with buttons work as usual. There is no voice and no AI in this preview, and the video is only saved, never assessed.
